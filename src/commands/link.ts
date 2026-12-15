@@ -92,6 +92,7 @@ export const linkCommand: SlashCommand = {
       await refreshGlobalLeaderboardRanks();
 
       await interaction.reply({
+        flags: MessageFlags.Ephemeral,
         embeds: [
           successEmbed(
             "Link Complete",
