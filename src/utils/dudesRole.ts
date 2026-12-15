@@ -1,0 +1,23 @@
+import { Guild, Role } from "discord.js";
+import { DUOLINGO_GREEN } from "./embeds";
+
+export const DUDES_ROLE_NAME = "DUDES";
+
+export async function ensureDudesRole(guild: Guild): Promise<Role> {
+  const existingRole = guild.roles.cache.find((role) => role.name === DUDES_ROLE_NAME);
+  if (existingRole) {
+    const colorMatches =
+      existingRole.hexColor.toLowerCase() === String(DUOLINGO_GREEN).toLowerCase();
+    if (existingRole.mentionable && colorMatches) {
+      return existingRole;
+    }
+
+    return existingRole.edit({ color: DUOLINGO_GREEN, mentionable: true });
+  }
+
+  return guild.roles.create({
+    name: DUDES_ROLE_NAME,
+    color: DUOLINGO_GREEN,
+    mentionable: true
+  });
+}

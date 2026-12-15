@@ -1,0 +1,43 @@
+{
+  "name": "duolingo-ultimate-discord-education",
+  "version": "1.0.0",
+  "description": "Discord bot that tracks Duolingo player progress and guild/global leaderboards",
+  "main": "dist/index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "pm2:start": "npm run build && pm2 start ecosystem.config.js",
+    "pm2:restart": "npm run build && pm2 restart ecosystem.config.js --update-env",
+    "pm2:stop": "pm2 stop dude",
+    "pm2:logs": "pm2 logs dude",
+    "ban": "tsx src/ban.ts",
+    "free": "tsx src/free.ts",
+    "guild": "tsx src/deploy-guild.ts",
+    "global": "tsx src/deploy-global.ts"
+  },
+  "keywords": [
+    "discord",
+    "duolingo",
+    "leaderboard",
+    "typescript"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.7.7",
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
+    "mongoose": "^9.13.5",
+    "pm2": "^7.1.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.2"
+  }
+}
