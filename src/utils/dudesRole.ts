@@ -12,12 +12,15 @@ export async function ensureDudesRole(guild: Guild): Promise<Role> {
       return existingRole;
     }
 
-    return existingRole.edit({ color: DUOLINGO_GREEN, mentionable: true });
+    return existingRole.edit({
+      colors: { primaryColor: DUOLINGO_GREEN, secondaryColor: null, tertiaryColor: null },
+      mentionable: true
+    });
   }
 
   return guild.roles.create({
     name: DUDES_ROLE_NAME,
-    color: DUOLINGO_GREEN,
+    colors: { primaryColor: DUOLINGO_GREEN },
     mentionable: true
   });
 }

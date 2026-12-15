@@ -29,7 +29,7 @@ test("/join creates the DUDES role and assigns it to the player", async () => {
           create: async (options) => {
             assert.deepEqual(options, {
               name: "DUDES",
-              color: DUOLINGO_GREEN,
+              colors: { primaryColor: DUOLINGO_GREEN },
               mentionable: true
             });
             operations.push("create-role");
@@ -77,5 +77,8 @@ test("ensureDudesRole updates an existing role to the embed color", async () => 
   });
 
   assert.equal(result, existingRole);
-  assert.deepEqual(updates, [{ color: DUOLINGO_GREEN, mentionable: true }]);
+  assert.deepEqual(updates, [{
+    colors: { primaryColor: DUOLINGO_GREEN, secondaryColor: null, tertiaryColor: null },
+    mentionable: true
+  }]);
 });
