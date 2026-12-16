@@ -1,6 +1,6 @@
 import { Client } from "discord.js";
 import { GuildSettings } from "../models/GuildSettings";
-import { Player } from "../models/Player";
+import { Player, PlayerDocument } from "../models/Player";
 import { DuolingoUser } from "../types/duolingo";
 import { successEmbed } from "../utils/embeds";
 import { ensureDudesRole } from "../utils/dudesRole";
@@ -49,8 +49,12 @@ function detectAssignedXpCompletion(previous: any, current: DuolingoUser): Compl
   return { completed, targetXp };
 }
 
-async function announcePlayerChanges(client: Client, player: any, changeSet: ChangeSet): Promise<void> {
-  if (!player.discord_guild_id || changeSet.lines.length === 0) {
+export async function announcePlayerUpdate(
+  client: Client,
+  player: Pick<PlayerDocument, "discord_guild_id" | "discord_username" | "duolingo_username">,
+  lines: string[]
+): Promise<void> {
+  if (!player.discord_guild_id || lines.length === 0) {
     return;
   }
 
@@ -61,7 +65,7 @@ async function announcePlayerChanges(client: Client, player: any, changeSet: Cha
 
   const channel = await client.channels.fetch(guildSettings.announcements_channel_id);
   if (!channel?.isTextBased() || !("send" in channel)) {
-    return;
+    throw new Error(`Announcements channel ${guildSettings.announcements_channel_id} is unavailable.`);
   }
 
   const guild =
@@ -75,7 +79,7 @@ async function announcePlayerChanges(client: Client, player: any, changeSet: Cha
     embeds: [
       successEmbed(
         "DUDE Update",
-        [`Player: **${player.discord_username}** (@${player.duolingo_username})`, ...changeSet.lines]
+        [`Player: **${player.discord_username}** (@${player.duolingo_username})`, ...lines]
           .slice(0, 20)
           .join("\n")
       )
@@ -149,7 +153,7 @@ async function syncSinglePlayer(client: Client, player: any): Promise<void> {
       }
     );
 
-    await announcePlayerChanges(client, player, changes);
+    await announcePlayerUpdate(client, player, changes.lines);
     await announceAssignedXpCompletion(client, player, completion, duolingoUser);
   } catch (error) {
     console.error(`Failed to sync player ${player.duolingo_username}`, error);

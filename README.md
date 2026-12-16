@@ -5,7 +5,7 @@ A TypeScript Discord bot that links Duolingo accounts, stores player data in Mon
 ## Features
 
 - `/link` connects a Discord user to a Duolingo account. Banned Discord and Duolingo accounts cannot link.
-- `/join` adds a linked player to the server leaderboard and assigns the DUDES role; `/leave` removes them from the leaderboard.
+- `/join` adds a linked player to the server leaderboard, assigns the DUDES role, and announces their saved XP and streak if an announcements channel is configured; `/leave` removes them from the leaderboard.
 - The bot creates or reuses a green, mentionable DUDES role when it joins a server.
 - `/nudge` offers four buttons that post encouragements mentioning DUDES in the current channel. Each person can send one nudge every 24 hours across all servers; the cooldown persists across restarts. Edit the messages in `NUDGE_BUTTONS` in `src/commands/nudge.ts`.
 - `/settings` lets server admins configure the announcements channel.

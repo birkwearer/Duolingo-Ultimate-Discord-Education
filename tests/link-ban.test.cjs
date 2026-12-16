@@ -62,6 +62,7 @@ test("an unbanned user can link, but a ban inserted during linking removes the n
   const request = interaction();
   await linkCommand.execute(request);
   assert.deepEqual(events, ["duolingo", "link"]);
+  assert.equal(request.response.flags, MessageFlags.Ephemeral);
   assert.match(request.response.embeds[0].toJSON().title, /Link Complete/);
 
   banDuringLink = true;

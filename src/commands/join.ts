@@ -1,5 +1,6 @@
 import { ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from "discord.js";
 import { Player } from "../models/Player";
+import { announcePlayerUpdate } from "../services/playerSyncService";
 import { SlashCommand } from "../types/command";
 import { ensureDudesRole } from "../utils/dudesRole";
 import { errorEmbed, successEmbed } from "../utils/embeds";
@@ -52,5 +53,18 @@ export const joinCommand: SlashCommand = {
         successEmbed("Joined Guild", `You are now part of **${interaction.guild.name}**.`)
       ]
     });
+
+    try {
+      await announcePlayerUpdate(interaction.client, player, [
+        `streak: ${player.streak}`,
+        `total-xp: ${player["total-xp"]}`
+      ]);
+    } catch (error) {
+      console.error(`Failed to announce player join in guild ${interaction.guild.id}`, error);
+      await interaction.followUp({
+        flags: MessageFlags.Ephemeral,
+        embeds: [errorEmbed("You joined, but the DUDE update could not be sent to the announcements channel.")]
+      });
+    }
   }
 };
