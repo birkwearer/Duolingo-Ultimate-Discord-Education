@@ -112,8 +112,8 @@ test("/join announces saved XP and streak to the configured updates channel", as
   assert.equal(replies[0].flags, MessageFlags.Ephemeral);
   assert.equal(getFetchCount(), 1);
   assert.equal(messages.length, 1);
-  assert.equal(messages[0].content, "<@&dudes-role>");
-  assert.deepEqual(messages[0].allowedMentions, { roles: ["dudes-role"] });
+  assert.equal(messages[0].content, undefined);
+  assert.deepEqual(messages[0].allowedMentions, { parse: [] });
   const embed = messages[0].embeds[0].toJSON();
   assert.equal(embed.title, "DUDE Update");
   assert.match(embed.description, /Player: \*\*player\*\* \(@learner\)/);

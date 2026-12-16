@@ -5,14 +5,14 @@ A TypeScript Discord bot that links Duolingo accounts, stores player data in Mon
 ## Features
 
 - `/link` connects a Discord user to a Duolingo account. Banned Discord and Duolingo accounts cannot link.
-- `/join` adds a linked player to the server leaderboard, assigns the DUDES role, and announces their saved XP and streak if an announcements channel is configured; `/leave` removes them from the leaderboard.
+- `/join` adds a linked player to the server leaderboard, assigns the DUDES role, and announces their saved XP and streak without a ping if an announcements channel is configured; `/leave` removes them from the leaderboard.
 - The bot creates or reuses a green, mentionable DUDES role when it joins a server.
 - `/nudge` offers four buttons that post encouragements mentioning DUDES in the current channel. Each person can send one nudge every 24 hours across all servers; the cooldown persists across restarts. Edit the messages in `NUDGE_BUTTONS` in `src/commands/nudge.ts`.
 - `/settings` lets server admins configure the announcements channel.
 - `/assign-xp` lets server admins assign an XP target to all joined players and announces it to DUDES.
 - `/stats` shows a linked player's data, avatar, player global rank, and guild global rank.
 - `/leaderboard player`, `/leaderboard guild`, and `/leaderboard global-guild` show paginated global player, server player, and global server rankings. Eligible users can jump to their rank.
-- Automatic sync polls Duolingo and announces streak, XP, and assigned-task updates to DUDES in the configured channel.
+- Automatic sync polls Duolingo and groups each server's streak, XP, and assigned-task updates in the configured channel without pinging members or roles.
 - Terminal commands can ban linked accounts or free a Duolingo account while keeping its Discord user banned.
 
 All interaction and update embeds use color `#58cc02`.

@@ -1,9 +1,9 @@
-import { Client } from "discord.js";
+import { Client, EmbedBuilder } from "discord.js";
+import { Types } from "mongoose";
 import { GuildSettings } from "../models/GuildSettings";
 import { Player, PlayerDocument } from "../models/Player";
 import { DuolingoUser } from "../types/duolingo";
 import { successEmbed } from "../utils/embeds";
-import { ensureDudesRole } from "../utils/dudesRole";
 import { getDuolingoUserByUsername } from "./duolingoService";
 import { refreshGlobalLeaderboardRanks } from "./leaderboardService";
 
@@ -16,7 +16,9 @@ interface CompletionSet {
   targetXp: number | null;
 }
 
-function describeChanges(previous: any, current: DuolingoUser): ChangeSet {
+type SyncPlayer = PlayerDocument & { _id: Types.ObjectId };
+
+function describeChanges(previous: PlayerDocument, current: DuolingoUser): ChangeSet {
   const lines: string[] = [];
 
   const scalarFields: Array<keyof Pick<DuolingoUser, "streak" | "total-xp">> = ["streak", "total-xp"];
@@ -35,7 +37,7 @@ function describeChanges(previous: any, current: DuolingoUser): ChangeSet {
   return { lines };
 }
 
-function detectAssignedXpCompletion(previous: any, current: DuolingoUser): CompletionSet {
+function detectAssignedXpCompletion(previous: PlayerDocument, current: DuolingoUser): CompletionSet {
   const targetXp = typeof previous.assigned_xp === "number" ? previous.assigned_xp : null;
 
   if (targetXp === null) {
@@ -49,16 +51,12 @@ function detectAssignedXpCompletion(previous: any, current: DuolingoUser): Compl
   return { completed, targetXp };
 }
 
-export async function announcePlayerUpdate(
-  client: Client,
-  player: Pick<PlayerDocument, "discord_guild_id" | "discord_username" | "duolingo_username">,
-  lines: string[]
-): Promise<void> {
-  if (!player.discord_guild_id || lines.length === 0) {
+async function sendGuildUpdates(client: Client, guildId: string, embeds: EmbedBuilder[]): Promise<void> {
+  if (embeds.length === 0) {
     return;
   }
 
-  const guildSettings = await GuildSettings.findOne({ guild_id: player.discord_guild_id }).lean();
+  const guildSettings = await GuildSettings.findOne({ guild_id: guildId }).lean();
   if (!guildSettings?.announcements_channel_id) {
     return;
   }
@@ -68,67 +66,59 @@ export async function announcePlayerUpdate(
     throw new Error(`Announcements channel ${guildSettings.announcements_channel_id} is unavailable.`);
   }
 
-  const guild =
-    client.guilds.cache.get(player.discord_guild_id) ??
-    (await client.guilds.fetch(player.discord_guild_id));
-  const dudesRole = await ensureDudesRole(guild);
+  const batches: EmbedBuilder[][] = [];
+  let batch: EmbedBuilder[] = [];
+  let batchLength = 0;
+  for (const embed of embeds) {
+    if (batch.length > 0 && (batch.length === 10 || batchLength + embed.length > 6000)) {
+      batches.push(batch);
+      batch = [];
+      batchLength = 0;
+    }
+    batch.push(embed);
+    batchLength += embed.length;
+  }
+  batches.push(batch);
 
-  await channel.send({
-    content: `<@&${dudesRole.id}>`,
-    allowedMentions: { roles: [dudesRole.id] },
-    embeds: [
-      successEmbed(
-        "DUDE Update",
-        [`Player: **${player.discord_username}** (@${player.duolingo_username})`, ...lines]
-          .slice(0, 20)
-          .join("\n")
-      )
-    ]
-  });
+  const failures: unknown[] = [];
+  for (const group of batches) {
+    try {
+      await channel.send({
+        allowedMentions: { parse: [] },
+        embeds: group
+      });
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(failures, `Failed to send updates for guild ${guildId}.`);
+  }
 }
 
-async function announceAssignedXpCompletion(
+function playerUpdateEmbed(
+  player: Pick<PlayerDocument, "discord_username" | "duolingo_username">,
+  lines: string[]
+): EmbedBuilder {
+  return successEmbed(
+    "DUDE Update",
+    [`Player: **${player.discord_username}** (@${player.duolingo_username})`, ...lines]
+      .slice(0, 20)
+      .join("\n")
+  );
+}
+
+export async function announcePlayerUpdate(
   client: Client,
-  player: any,
-  completion: CompletionSet,
-  current: DuolingoUser
+  player: Pick<PlayerDocument, "discord_guild_id" | "discord_username" | "duolingo_username">,
+  lines: string[]
 ): Promise<void> {
-  if (!player.discord_guild_id || !completion.completed || completion.targetXp === null) {
-    return;
+  if (player.discord_guild_id && lines.length > 0) {
+    await sendGuildUpdates(client, player.discord_guild_id, [playerUpdateEmbed(player, lines)]);
   }
-
-  const guildSettings = await GuildSettings.findOne({ guild_id: player.discord_guild_id }).lean();
-  if (!guildSettings?.announcements_channel_id) {
-    return;
-  }
-
-  const channel = await client.channels.fetch(guildSettings.announcements_channel_id);
-  if (!channel?.isTextBased() || !("send" in channel)) {
-    return;
-  }
-
-  const guild =
-    client.guilds.cache.get(player.discord_guild_id) ??
-    (await client.guilds.fetch(player.discord_guild_id));
-  const dudesRole = await ensureDudesRole(guild);
-
-  await channel.send({
-    content: `<@&${dudesRole.id}>`,
-    allowedMentions: { roles: [dudesRole.id] },
-    embeds: [
-      successEmbed(
-        "Assigned XP Task Completed",
-        [
-          `Player: **${player.discord_username}** (@${player.duolingo_username})`,
-          `Target total XP: **${completion.targetXp}**`,
-          `Current total XP: **${current["total-xp"]}**`,
-        ].join("\n")
-      )
-    ]
-  });
 }
 
-async function syncSinglePlayer(client: Client, player: any): Promise<void> {
+async function syncSinglePlayer(player: SyncPlayer): Promise<EmbedBuilder[]> {
   try {
     const duolingoUser = await getDuolingoUserByUsername(player.duolingo_username);
     const changes = describeChanges(player, duolingoUser);
@@ -153,18 +143,46 @@ async function syncSinglePlayer(client: Client, player: any): Promise<void> {
       }
     );
 
-    await announcePlayerUpdate(client, player, changes.lines);
-    await announceAssignedXpCompletion(client, player, completion, duolingoUser);
+    const embeds: EmbedBuilder[] = [];
+    if (changes.lines.length > 0) {
+      embeds.push(playerUpdateEmbed(player, changes.lines));
+    }
+    if (completion.completed && completion.targetXp !== null) {
+      embeds.push(successEmbed(
+        "Assigned XP Task Completed",
+        [
+          `Player: **${player.discord_username}** (@${player.duolingo_username})`,
+          `Target total XP: **${completion.targetXp}**`,
+          `Current total XP: **${duolingoUser["total-xp"]}**`
+        ].join("\n")
+      ));
+    }
+    return embeds;
   } catch (error) {
     console.error(`Failed to sync player ${player.duolingo_username}`, error);
+    return [];
   }
 }
 
 export async function syncAllPlayers(client: Client): Promise<void> {
   const players = await Player.find({}).lean();
+  const guildUpdates = new Map<string, EmbedBuilder[]>();
 
   for (const player of players) {
-    await syncSinglePlayer(client, player);
+    const embeds = await syncSinglePlayer(player);
+    if (player.discord_guild_id && embeds.length > 0) {
+      const updates = guildUpdates.get(player.discord_guild_id) ?? [];
+      updates.push(...embeds);
+      guildUpdates.set(player.discord_guild_id, updates);
+    }
+  }
+
+  for (const [guildId, embeds] of guildUpdates) {
+    try {
+      await sendGuildUpdates(client, guildId, embeds);
+    } catch (error) {
+      console.error(`Failed to announce player updates in guild ${guildId}`, error);
+    }
   }
 
   await refreshGlobalLeaderboardRanks();
