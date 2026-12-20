@@ -66,6 +66,7 @@ function setupJoin(t, { channel, alreadyJoined = false }) {
   const role = { id: "dudes-role", name: "DUDES", mentionable: true, hexColor: "#58cc02" };
   const player = {
     discord_guild_id: alreadyJoined ? "guild-id" : null,
+    discord_id: "player-id",
     discord_username: "player",
     duolingo_username: "learner",
     streak: 12,
@@ -99,7 +100,7 @@ function setupJoin(t, { channel, alreadyJoined = false }) {
   return { interaction, player, replies, getFetchCount: () => fetchCount };
 }
 
-test("/join announces saved XP and streak to the configured updates channel", async (t) => {
+test("/join announces the player and guild to the configured updates channel", async (t) => {
   const messages = [];
   const channel = {
     isTextBased: () => true,
@@ -116,9 +117,7 @@ test("/join announces saved XP and streak to the configured updates channel", as
   assert.deepEqual(messages[0].allowedMentions, { parse: [] });
   const embed = messages[0].embeds[0].toJSON();
   assert.equal(embed.title, "DUDE Update");
-  assert.match(embed.description, /Player: \*\*player\*\* \(@learner\)/);
-  assert.match(embed.description, /streak: 12/);
-  assert.match(embed.description, /total-xp: 3456/);
+  assert.equal(embed.description, "<@player-id> joined Guild");
 });
 
 test("/join does not announce again when already joined", async (t) => {

@@ -55,10 +55,7 @@ export const joinCommand: SlashCommand = {
     });
 
     try {
-      await announcePlayerUpdate(interaction.client, player, [
-        `streak: ${player.streak}`,
-        `total-xp: ${player["total-xp"]}`
-      ]);
+      await announcePlayerUpdate(interaction.client, player, [`joined ${interaction.guild.name}`]);
     } catch (error) {
       console.error(`Failed to announce player join in guild ${interaction.guild.id}`, error);
       await interaction.followUp({

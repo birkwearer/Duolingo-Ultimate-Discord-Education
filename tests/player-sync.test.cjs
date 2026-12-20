@@ -18,7 +18,8 @@ function player(id, guildId, options = {}) {
     "total-xp": 100,
     assigned_xp: options.assignedXp ?? null,
     languages: [],
-    currentXp: options.currentXp ?? 110
+    currentXp: options.currentXp ?? 110,
+    currentStreak: options.currentStreak ?? 1
   };
 }
 
@@ -37,7 +38,7 @@ function setup(t, players) {
         users: [{
           id: entry.duolingo_id,
           username: entry.duolingo_username,
-          streak: entry.streak,
+          streak: entry.currentStreak,
           "total-xp": entry.currentXp,
           languages: []
         }]
@@ -77,14 +78,32 @@ test("sync groups player changes and completed XP tasks by guild without pings",
   assert.deepEqual(embeds.map((embed) => embed.title), [
     "DUDE Update", "Assigned XP Task Completed", "DUDE Update"
   ]);
-  assert.match(embeds[0].description, /member-1.*\n.*100 -> 110 \(\+10\)/);
+  assert.equal(embeds[0].description, "<@discord-1> ⚡️(+10)");
   assert.match(embeds[1].description, /member-1/);
-  assert.match(embeds[2].description, /member-2/);
-  assert.ok(embeds.every((embed) => !embed.description.includes("member-4")));
+  assert.equal(embeds[2].description, "<@discord-2> ⚡️(+10)");
+  assert.ok(embeds.every((embed) => !embed.description.includes("discord-4")));
   assert.equal(messages.get("channel-guild-b").length, 1);
   assert.equal(messages.get("channel-guild-b")[0].content, undefined);
   assert.deepEqual(messages.get("channel-guild-b")[0].allowedMentions, { parse: [] });
   assert.ok(updates.some((entry) => entry.filter._id === "1" && entry.update.$set.assigned_xp === null));
+});
+
+test("sync shows streak increases only alongside XP increases", async (t) => {
+  const players = [
+    player("1", "guild-a", { currentXp: 175, currentStreak: 2 }),
+    player("2", "guild-a", { currentXp: 110, currentStreak: 0 }),
+    player("3", "guild-a", { currentXp: 90, currentStreak: 2 }),
+    player("4", "guild-a", { currentXp: 100, currentStreak: 2 })
+  ];
+  const { client, messages } = setup(t, players);
+  await syncAllPlayers(client);
+
+  const embeds = messages.get("channel-guild-a")[0].embeds.map((embed) => embed.toJSON());
+  assert.deepEqual(embeds.map((embed) => embed.description), [
+    "<@discord-1> 🔥(+1) ⚡️(+75)",
+    "<@discord-2> ⚡️(+10)",
+    "<@discord-3> ⚡️(-10)"
+  ]);
 });
 
 test("large syncs split messages without pinging anyone", async (t) => {
@@ -100,14 +119,14 @@ test("large syncs split messages without pinging anyone", async (t) => {
 
 test("sync respects Discord's combined embed size without pinging anyone", async (t) => {
   const players = Array.from({ length: 8 }, (_, i) =>
-    player(String(i + 1), "guild-a", { discordUsername: "x".repeat(900) })
+    player(String(i + 1), "guild-a", { discordUsername: "x".repeat(900), assignedXp: 105 })
   );
   const { client, messages } = setup(t, players);
   await syncAllPlayers(client);
 
   const sent = messages.get("channel-guild-a");
   assert.ok(sent.length > 1);
-  assert.equal(sent.flatMap((message) => message.embeds).length, players.length);
+  assert.equal(sent.flatMap((message) => message.embeds).length, players.length * 2);
   assert.ok(sent.every((message) => message.embeds.reduce((sum, embed) => sum + embed.length, 0) <= 6000));
   assert.ok(sent.every((message) => message.content === undefined));
   assert.ok(sent.every((message) => message.allowedMentions.parse.length === 0));

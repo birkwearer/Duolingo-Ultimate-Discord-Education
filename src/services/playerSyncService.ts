@@ -7,10 +7,6 @@ import { successEmbed } from "../utils/embeds";
 import { getDuolingoUserByUsername } from "./duolingoService";
 import { refreshGlobalLeaderboardRanks } from "./leaderboardService";
 
-interface ChangeSet {
-  lines: string[];
-}
-
 interface CompletionSet {
   completed: boolean;
   targetXp: number | null;
@@ -18,23 +14,19 @@ interface CompletionSet {
 
 type SyncPlayer = PlayerDocument & { _id: Types.ObjectId };
 
-function describeChanges(previous: PlayerDocument, current: DuolingoUser): ChangeSet {
-  const lines: string[] = [];
-
-  const scalarFields: Array<keyof Pick<DuolingoUser, "streak" | "total-xp">> = ["streak", "total-xp"];
-
-  for (const key of scalarFields) {
-    const before = Number(previous[key] ?? 0);
-    const after = Number(current[key] ?? 0);
-
-    if (before !== after) {
-      const delta = after - before;
-      const sign = delta > 0 ? "+" : "";
-      lines.push(`${key}: ${before} -> ${after} (${sign}${delta})`);
-    }
+function describeChanges(previous: PlayerDocument, current: DuolingoUser): string[] {
+  const xpDelta = Number(current["total-xp"] ?? 0) - Number(previous["total-xp"] ?? 0);
+  if (xpDelta === 0) {
+    return [];
   }
 
-  return { lines };
+  const streakDelta = Number(current.streak ?? 0) - Number(previous.streak ?? 0);
+  const changes: string[] = [];
+  if (streakDelta > 0 && xpDelta > 0) {
+    changes.push(`🔥(+${streakDelta.toLocaleString()})`);
+  }
+  changes.push(`⚡️(${xpDelta > 0 ? "+" : ""}${xpDelta.toLocaleString()})`);
+  return changes;
 }
 
 function detectAssignedXpCompletion(previous: PlayerDocument, current: DuolingoUser): CompletionSet {
@@ -97,24 +89,19 @@ async function sendGuildUpdates(client: Client, guildId: string, embeds: EmbedBu
 }
 
 function playerUpdateEmbed(
-  player: Pick<PlayerDocument, "discord_username" | "duolingo_username">,
-  lines: string[]
+  player: Pick<PlayerDocument, "discord_id">,
+  values: string[]
 ): EmbedBuilder {
-  return successEmbed(
-    "DUDE Update",
-    [`Player: **${player.discord_username}** (@${player.duolingo_username})`, ...lines]
-      .slice(0, 20)
-      .join("\n")
-  );
+  return successEmbed("DUDE Update", [`<@${player.discord_id}>`, ...values].join(" "));
 }
 
 export async function announcePlayerUpdate(
   client: Client,
-  player: Pick<PlayerDocument, "discord_guild_id" | "discord_username" | "duolingo_username">,
-  lines: string[]
+  player: Pick<PlayerDocument, "discord_guild_id" | "discord_id">,
+  values: string[]
 ): Promise<void> {
-  if (player.discord_guild_id && lines.length > 0) {
-    await sendGuildUpdates(client, player.discord_guild_id, [playerUpdateEmbed(player, lines)]);
+  if (player.discord_guild_id && values.length > 0) {
+    await sendGuildUpdates(client, player.discord_guild_id, [playerUpdateEmbed(player, values)]);
   }
 }
 
@@ -144,8 +131,8 @@ async function syncSinglePlayer(player: SyncPlayer): Promise<EmbedBuilder[]> {
     );
 
     const embeds: EmbedBuilder[] = [];
-    if (changes.lines.length > 0) {
-      embeds.push(playerUpdateEmbed(player, changes.lines));
+    if (changes.length > 0) {
+      embeds.push(playerUpdateEmbed(player, changes));
     }
     if (completion.completed && completion.targetXp !== null) {
       embeds.push(successEmbed(
