@@ -131,18 +131,9 @@ async function syncSinglePlayer(player: SyncPlayer): Promise<EmbedBuilder[]> {
     );
 
     const embeds: EmbedBuilder[] = [];
-    if (changes.length > 0) {
-      embeds.push(playerUpdateEmbed(player, changes));
-    }
-    if (completion.completed && completion.targetXp !== null) {
-      embeds.push(successEmbed(
-        "Assigned XP Task Completed",
-        [
-          `Player: **${player.discord_username}** (@${player.duolingo_username})`,
-          `Target total XP: **${completion.targetXp}**`,
-          `Current total XP: **${duolingoUser["total-xp"]}**`
-        ].join("\n")
-      ));
+    const updateValues = completion.completed ? [...changes, "✅"] : changes;
+    if (updateValues.length > 0) {
+      embeds.push(playerUpdateEmbed(player, updateValues));
     }
     return embeds;
   } catch (error) {

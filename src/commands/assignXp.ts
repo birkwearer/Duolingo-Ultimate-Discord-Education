@@ -69,7 +69,7 @@ export const assignXpCommand: SlashCommand = {
     if (players.length === 0) {
       await interaction.reply({
         flags: MessageFlags.Ephemeral,
-        embeds: [errorEmbed("No linked players have joined this guild yet.")]
+        embeds: [errorEmbed("No linked members have joined this guild yet.")]
       });
       return;
     }
@@ -94,7 +94,6 @@ export const assignXpCommand: SlashCommand = {
           "XP Assigned",
           [
             `Everyone in **${interaction.guild.name}** was assigned **${xp} XP** by <@${interaction.user.id}>.`,
-            `Task target: earn **${xp} more XP** than your current total.`
           ].join("\n")
         )
       ]
@@ -102,7 +101,7 @@ export const assignXpCommand: SlashCommand = {
 
     await interaction.editReply({
       embeds: [
-        successEmbed("XP Assigned", `Assigned **${xp} XP** to **${players.length}** player(s).`)
+        successEmbed("XP Assigned", `Assigned **${xp} XP** to **${players.length}** member(s).`)
       ]
     });
   }
